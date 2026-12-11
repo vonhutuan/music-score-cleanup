@@ -1,0 +1,29 @@
+{
+  "title": "Trois Walzes",
+  "subtitle": "pour le Piano et Guitare",
+  "composer": "Ferdinando Carulli",
+  "opus": "Œuvre 32",
+  "part": "Guitare",
+  "source_note": "Clean Urtext-style transcription from the 19th-century engraved edition<br/>(Hudleston Collection of Guitar Music, Royal Irish Academy of Music, Plate 363).",
+  "out": "Carulli_Op32_Trois_Walzes_Guitare.pdf",
+  "scale": 92,
+  "spacing_system": 6,
+  "breaks": "encoded",
+  "movements": [
+    {
+      "label": "I<sup>er</sup> Walze",
+      "key": "Sol majeur · G Major",
+      "file": "Carulli_Op32_Waltz1_G_Major.musicxml"
+    },
+    {
+      "label": "II<sup>e</sup> Walze",
+      "key": "Ré majeur · D Major",
+      "file": "Carulli_Op32_Waltz2_D_Major.musicxml"
+    },
+    {
+      "label": "III<sup>e</sup> Walze",
+      "key": "La majeur · A Major",
+      "file": "Carulli_Op32_Waltz3_A_Major.musicxml"
+    }
+  ]
+}

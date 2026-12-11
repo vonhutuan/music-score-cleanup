@@ -1,0 +1,42 @@
+{
+  "title": "Trois Walzes",
+  "subtitle": "pour le Piano et Guitare",
+  "composer": "Ferdinando Carulli",
+  "opus": "Œuvre 32",
+  "part": "Partition · Guitare & Piano",
+  "source_note": "Combined full score transcribed from the 19th-century engraved parts<br/>(Carli, Paris — Hudleston Collection, Royal Irish Academy of Music, Plate 363).",
+  "out": "Carulli_Op32_Trois_Walzes_Duet_Full_Score.pdf",
+  "scale": 84,
+  "spacing_system": 12,
+  "spacing_staff": 13,
+  "spacing_brace_group": 11,
+  "page_margin_top": 195,
+  "page_margin_bottom": 240,
+  "page_margin_left": 115,
+  "page_margin_right": 115,
+  "bottom_margin_header": 10.0,
+  "justify_vertically": true,
+  "justification_max_vertical": 0.20,
+  "justification_system": 2.5,
+  "justification_staff": 0.4,
+  "justification_brace_group": 0.2,
+  "min_last_justification": 0.4,
+  "breaks": "encoded",
+  "movements": [
+    {
+      "label": "I<sup>er</sup> Walze",
+      "key": "Sol majeur · G Major",
+      "file": "Carulli_Op32_Duet_Waltz1_G_Major.musicxml"
+    },
+    {
+      "label": "II<sup>e</sup> Walze",
+      "key": "Ré majeur · D Major",
+      "file": "Carulli_Op32_Duet_Waltz2_D_Major.musicxml"
+    },
+    {
+      "label": "III<sup>e</sup> Walze",
+      "key": "La majeur · A Major",
+      "file": "Carulli_Op32_Duet_Waltz3_A_Major.musicxml"
+    }
+  ]
+}
