@@ -56,6 +56,8 @@ Build a deterministic Python generator (avoid manual hand-edited XML for multi-p
 - Put bass lines in `<voice>2</voice>` with hidden `<note print-object="no"><rest/>` spacers split across `(8, 4, 2, 1)`.
 - When adding `<voice>2</voice>` on a staff, Verovio defaults voice 1 to stems-up and voice 2 to stems-down. Explicitly set `<stem>` and `slur placement` whenever the scan uses non-default stem or slur directions.
 - Omit `<duration>` completely on `<grace slash="yes"/>` notes and track per-measure accidental state explicitly.
+- **Per-voice slur numbering (`1`–`6`)**: assign distinct part-wide `<slur number="1..6">` channels per voice (e.g., RH v1=`1`/`2`, RH v2=`3`/`2`, LH v5=`4`/`5`, LH v6–7=`6`/`5`) so concurrent slurs across voices/staves never cross-pair in strict MusicXML viewers (OSMD, MuseScore, Dorico), and pair intentional cross-voice slurs explicitly on a shared channel.
+- **Single-note vs. bracketed `8va` / `8va bassa`**: check whether the octave marking on the scan has a dashed continuation bracket. When italic `8va bassa` / `8va` sits under/over a single note with no bracket, scope `<octave-shift>` start and stop strictly around that single note and leave preceding unshifted notes at their written octave.
 
 ### Stage 3 — Phrasing-Adapted Breaks & Multi-Part Merging
 
@@ -98,7 +100,7 @@ python3 ./scripts/render_booklet.py \
 
 Verify all checks before delivering the final score:
 
-1. Every `.musicxml` parses with `xml.etree.ElementTree.parse` and passes beat-sum assertions.
+1. Every `.musicxml` parses with `xml.etree.ElementTree.parse`, passes beat-sum assertions, and passes a part-wide slur audit (`0` concurrent same-number slur collisions across voices/staves, `0` unmatched stops / unclosed slurs, all `number` attributes in `1`–`6`).
 2. `render_booklet.py --skip-chrome` reports zero `[Verovio log]` warnings/errors.
 3. Run the harmonic cross-check to catch ±1-step pitch misreads before visual sign-off:
    ```bash

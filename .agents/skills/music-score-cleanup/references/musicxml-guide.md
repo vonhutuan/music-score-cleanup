@@ -45,10 +45,17 @@ Detailed conventions for writing clean, portable MusicXML 4.0 scores that render
   ```
 - **Important**: Always decompose any remaining duration across standard single-note values `(8, 4, 2, 1)` rather than looking up an unrepresentable total like `10` (`8 + 2`). Verovio hides `print-object="no"` rests cleanly (`0` rest glyphs) while desktop editors remain rhythmically balanced.
 
-## 4. Grace Notes & Slurs
+## 4. Grace Notes, Slurs, Ties & Octave Shifts
 
-- Always encode slashed appoggiaturas / acciaccaturas with `<grace slash="yes"/>` and `<type>eighth</type>` and **never** emit `<duration>` inside a grace note.
-- Include explicit accidental elements on altered grace notes and avoid dangling unclosed `<slur type="start"/>` tags across repeat boundaries.
+- **Grace notes**: Always encode slashed appoggiaturas / acciaccaturas with `<grace slash="yes"/>` and `<type>eighth</type>` and **never** emit `<duration>` inside a grace note. Include explicit accidental elements on altered grace notes and avoid dangling unclosed `<slur type="start"/>` tags across repeat boundaries.
+- **Per-voice slur numbering (`1`–`6`)**: In MusicXML 4.0, `<slur number>` is **part-wide**, not voice-scoped. Verovio separates slurs by voice automatically, whereas OSMD/VexFlow, MuseScore, and Dorico can cross-pair overlapping `number="1"` slurs across different voices or staves. Assign distinct default channels per voice on piano grand staves:
+  - RH `<voice>1</voice>`: primary `1`, secondary `2`
+  - RH `<voice>2</voice>`: primary `3`, secondary `2` (shares `2` for intentional cross-voice RH1↔RH2 slurs)
+  - LH `<voice>5</voice>`: primary `4`, secondary `5`
+  - LH `<voice>6</voice>` / `<voice>7</voice>`: primary `6`, secondary `5`
+  - Allow an explicit per-note `slur_number` override for rare cross-staff slurs (e.g., LH→RH), and audit the generated `.musicxml` for `0` concurrent same-number collisions, `0` unmatched stops, and `0` unclosed slurs (sorting grace notes before principal notes at the same timestamp).
+- **Single-note vs. multi-note `octave-shift`**: Always inspect the scan for a dashed continuation bracket. When italic `8va bassa` / `8va` appears under or above a **single note** with no dashed bracket, emit `<octave-shift type="up" size="8"/>` (8vb) or `type="down"` (8va) and `<octave-shift type="stop" size="8"/>` strictly around that single note, keeping preceding pickup notes at their written octave while storing sounding `<pitch>` on the shifted note.
+- **Cross-staff ties**: Always emit both `<tie type="start|stop"/>` (playback) and `<notations><tied type="start|stop"/></notations>` (notation). Verovio, MuseScore, and Dorico render cross-staff ties accurately, whereas OSMD/VexFlow-based viewers have a known bug dropping `<tied>` arcs on cross-staff notes whose `<voice>` belongs to the opposite staff (e.g., `<voice>5</voice>` placed on `<staff>1</staff>`). Do not break valid MusicXML cross-staff beaming solely to work around a viewer bug unless the user specifically asks for viewer compatibility over engraving fidelity.
 
 ## 5. Accidentals & Editorial Repairs
 
