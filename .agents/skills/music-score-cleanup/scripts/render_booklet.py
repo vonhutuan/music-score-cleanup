@@ -75,6 +75,17 @@ def parse_args() -> argparse.Namespace:
         help="Optional Verovio systemMaxPerPage (0 = unlimited, useful with --breaks auto)",
     )
     parser.add_argument("--no-title-page", action="store_true", help="Omit the cover page")
+    parser.add_argument(
+        "--inline-title",
+        action="store_true",
+        help="Render the title header inline at the top of the first music page instead of a separate cover page",
+    )
+    parser.add_argument(
+        "--inline-title-offset-mm",
+        type=float,
+        default=25.0,
+        help="Vertical offset (mm) to shift the first music page SVG below the inline title header (default: 25.0)",
+    )
     parser.add_argument("--previews-dir", default=None, help="Directory to save 2x retina A4 PNG previews")
     parser.add_argument("--html-out", default=None, help="Optional path to keep generated booklet HTML")
     parser.add_argument("--chrome-bin", default=DEFAULT_CHROME, help="Path to Chrome/Chromium binary")
@@ -136,6 +147,8 @@ def load_settings(args: argparse.Namespace) -> Dict[str, Any]:
         "breaks": args.breaks,
         "system_max_per_page": args.system_max_per_page,
         "no_title_page": args.no_title_page,
+        "inline_title": args.inline_title,
+        "inline_title_offset_mm": args.inline_title_offset_mm,
         "movements": [],
     }
     base_dir = os.getcwd()
@@ -153,6 +166,10 @@ def load_settings(args: argparse.Namespace) -> Dict[str, Any]:
 
     if args.movements:
         cfg["movements"] = [_parse_movement_spec(m, os.getcwd()) for m in args.movements]
+    if args.inline_title:
+        cfg["inline_title"] = True
+    if args.no_title_page:
+        cfg["no_title_page"] = True
     if args.out != "score_booklet.pdf":
         cfg["out"] = os.path.abspath(args.out)
 
@@ -161,7 +178,9 @@ def load_settings(args: argparse.Namespace) -> Dict[str, Any]:
     return cfg
 
 
-def render_musicxml_svgs(xml_path: str, cfg: Dict[str, Any]) -> List[str]:
+def render_musicxml_svgs(
+    xml_path: str, cfg: Dict[str, Any], is_first_movement: bool = False
+) -> List[tuple[str, float]]:
     opts: Dict[str, Any] = {
         "pageWidth": 2100,
         "pageHeight": 2970,
@@ -193,6 +212,8 @@ def render_musicxml_svgs(xml_path: str, cfg: Dict[str, Any]) -> List[str]:
         opts["justifyVertically"] = True
     if int(cfg.get("system_max_per_page", 0)) > 0:
         opts["systemMaxPerPage"] = int(cfg["system_max_per_page"])
+    if cfg.get("inline_title"):
+        opts["header"] = "none"
 
     tk = verovio.toolkit()
     tk.setOptions(opts)
@@ -201,13 +222,40 @@ def render_musicxml_svgs(xml_path: str, cfg: Dict[str, Any]) -> List[str]:
     if log:
         print(f"  [Verovio log] {os.path.basename(xml_path)}: {log}")
     pages = tk.getPageCount()
-    svgs: List[str] = []
+    results: List[tuple[str, float]] = []
     for p in range(1, pages + 1):
         svg = tk.renderToSVG(p)
         sys_n = svg.count('class="system"')
         print(f"  {os.path.basename(xml_path)} page {p}/{pages}: {sys_n} systems")
-        svgs.append(svg)
-    return svgs
+        results.append((svg, 297.0))
+
+    if cfg.get("inline_title") and is_first_movement and results:
+        offset_mm = float(cfg.get("inline_title_offset_mm", 25.0))
+        p1_height_units = 2970 - int(round(offset_mm * 10))
+        if p1_height_units > 1000:
+            opts_p1 = dict(opts)
+            opts_p1["pageHeight"] = p1_height_units
+            tk_p1 = verovio.toolkit()
+            tk_p1.setOptions(opts_p1)
+            tk_p1.loadFile(xml_path)
+            log_p1 = tk_p1.getLog().strip()
+            if log_p1:
+                print(f"  [Verovio log p1] {os.path.basename(xml_path)}: {log_p1}")
+            svg_p1 = tk_p1.renderToSVG(1)
+            orig_sys_n = results[0][0].count('class="system"')
+            p1_sys_n = svg_p1.count('class="system"')
+            if not log_p1 and p1_sys_n == orig_sys_n:
+                results[0] = (svg_p1, 297.0 - offset_mm)
+                print(
+                    f"  {os.path.basename(xml_path)} page 1 (inline header height {297.0 - offset_mm:g}mm): "
+                    f"{p1_sys_n} systems (exact fit)"
+                )
+            else:
+                print(
+                    f"  {os.path.basename(xml_path)} page 1: kept 297mm SVG "
+                    f"(reduced height gave {p1_sys_n} vs {orig_sys_n} systems)"
+                )
+    return results
 
 
 def make_title_page_html(cfg: Dict[str, Any]) -> str:
@@ -244,6 +292,46 @@ def make_title_page_html(cfg: Dict[str, Any]) -> str:
       </div>
     </section>
     """
+
+
+def make_inline_title_header_html(cfg: Dict[str, Any]) -> str:
+    subtitle_html = (
+        f'<div class="inline-subtitle">{html.escape(cfg["subtitle"])}</div>'
+        if cfg["subtitle"]
+        else ""
+    )
+    opus_html = (
+        f'<div class="inline-opus">{html.escape(cfg["opus"])}</div>'
+        if cfg["opus"]
+        else ""
+    )
+    meta_html = ""
+    if cfg["part"] or cfg["composer"]:
+        part_html = (
+            f'<div class="inline-part">{html.escape(cfg["part"])}</div>'
+            if cfg["part"]
+            else "<div></div>"
+        )
+        composer_html = (
+            f'<div class="inline-composer">{html.escape(cfg["composer"])}</div>'
+            if cfg["composer"]
+            else "<div></div>"
+        )
+        meta_html = f'<div class="inline-meta-row">{part_html}{composer_html}</div>'
+    return f"""
+    <header class="inline-title-header">
+      <h1 class="inline-main-title">{html.escape(cfg["title"])}</h1>
+      {subtitle_html}
+      {opus_html}
+      {meta_html}
+    </header>
+    """
+
+
+def make_inline_source_note_html(cfg: Dict[str, Any]) -> str:
+    if not cfg["source_note"]:
+        return ""
+    return f'<div class="inline-source-note">{cfg["source_note"]}</div>'
 
 
 def wrap_html(pages_html: List[str], doc_title: str) -> str:
@@ -370,6 +458,64 @@ def wrap_html(pages_html: List[str], doc_title: str) -> str:
     height: 297mm;
     display: block;
   }}
+  .music-page.has-inline-title svg {{
+    width: 210mm;
+    height: var(--inline-svg-height, 297mm);
+    margin-top: var(--inline-offset, 25mm);
+    display: block;
+  }}
+  .inline-title-header {{
+    position: absolute;
+    top: 16mm;
+    left: 10mm;
+    right: 10mm;
+    text-align: center;
+    z-index: 2;
+  }}
+  .inline-main-title {{
+    font-size: 26pt;
+    font-weight: normal;
+    letter-spacing: 0.04em;
+    margin: 0 0 1.5mm 0;
+    line-height: 1.15;
+  }}
+  .inline-subtitle {{
+    font-size: 12pt;
+    font-style: italic;
+    color: #222222;
+    margin: 0 0 1mm 0;
+  }}
+  .inline-opus {{
+    font-size: 10.5pt;
+    letter-spacing: 0.08em;
+    color: #333333;
+    margin: 0 0 1mm 0;
+  }}
+  .inline-meta-row {{
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 2.5mm;
+    font-size: 10.5pt;
+    color: #111111;
+  }}
+  .inline-part {{
+    font-style: italic;
+  }}
+  .inline-composer {{
+    letter-spacing: 0.02em;
+  }}
+  .inline-source-note {{
+    position: absolute;
+    bottom: 9mm;
+    left: 12mm;
+    right: 12mm;
+    text-align: center;
+    font-size: 7.8pt;
+    line-height: 1.45;
+    color: #555555;
+    z-index: 2;
+  }}
   .page-num {{
     position: absolute;
     bottom: 9mm;
@@ -394,17 +540,30 @@ def main() -> None:
 
     pages_html: List[str] = []
     page_counter = 0
-    if not cfg["no_title_page"]:
+    use_inline_title = bool(cfg.get("inline_title"))
+    if not cfg["no_title_page"] and not use_inline_title:
         pages_html.append(make_title_page_html(cfg))
         page_counter += 1
 
-    for mv in cfg["movements"]:
-        svgs = render_musicxml_svgs(mv["file"], cfg)
-        for svg in svgs:
+    is_first_music_page = True
+    offset_mm = float(cfg.get("inline_title_offset_mm", 25.0))
+    for mv_idx, mv in enumerate(cfg["movements"]):
+        svg_items = render_musicxml_svgs(mv["file"], cfg, is_first_movement=(mv_idx == 0))
+        for svg, svg_height_mm in svg_items:
             page_counter += 1
-            pages_html.append(
-                f'<section class="page music-page">{svg}<div class="page-num">{page_counter}</div></section>'
-            )
+            if use_inline_title and is_first_music_page:
+                header_html = make_inline_title_header_html(cfg)
+                source_note_html = make_inline_source_note_html(cfg)
+                pages_html.append(
+                    f'<section class="page music-page has-inline-title" '
+                    f'style="--inline-offset: {offset_mm:g}mm; --inline-svg-height: {svg_height_mm:g}mm;">'
+                    f"{header_html}{svg}{source_note_html}</section>"
+                )
+            else:
+                pages_html.append(
+                    f'<section class="page music-page">{svg}<div class="page-num">{page_counter}</div></section>'
+                )
+            is_first_music_page = False
 
     full_html = wrap_html(pages_html, cfg["title"])
     print(f"Prepared {page_counter} page(s) total")
